@@ -1,0 +1,84 @@
+name: Dispatch HyperFrames Render
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "projects/**"
+
+jobs:
+  package-and-dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Private Repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Install Rclone
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone jq
+
+      - name: Setup Rclone Config
+        run: |
+          mkdir -p ~/.config/rclone
+          cat << 'EOF' > ~/.config/rclone/rclone.conf
+          ${{ secrets.RCLONE_CONFIG_DATA }}
+          EOF
+
+      - name: Package Changed Project & Upload to Mega
+        id: prep
+        run: |
+          set -e
+          PROJECT_PATH=$(git diff --name-only HEAD~1 HEAD | grep '^projects/' | cut -d'/' -f1,2 | head -n 1)
+          if [ -z "$PROJECT_PATH" ] || [ ! -d "$PROJECT_PATH" ]; then
+            PROJECT_PATH=$(find projects -mindepth 1 -maxdepth 1 -type d | sort | head -n 1)
+          fi
+
+          if [ -z "$PROJECT_PATH" ] || [ ! -f "$PROJECT_PATH/render.json" ]; then
+            echo "Tidak ditemukan folder proyek valid dengan render.json"
+            exit 1
+          fi
+
+          PROJECT_NAME=$(basename "$PROJECT_PATH")
+          RUN_ID="${PROJECT_NAME}_$(date -u +'%Y%m%d-%H%M%S')_${GITHUB_SHA:0:7}"
+          ARCHIVE_FILE="${RUN_ID}.tar.gz"
+
+          tar --exclude='node_modules' --exclude='renders' --exclude='.git' \
+            -czf "/tmp/${ARCHIVE_FILE}" -C "$PROJECT_PATH" .
+
+          rclone copy "/tmp/${ARCHIVE_FILE}" "mega:hyperframes-pipeline/queue/"
+
+          COMPOSITIONS=$(jq -c '.compositions' "$PROJECT_PATH/render.json")
+          QUALITY=$(jq -r '.quality // "delivery"' "$PROJECT_PATH/render.json")
+
+          echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "archive_file=${ARCHIVE_FILE}" >> "$GITHUB_OUTPUT"
+          echo "compositions=${COMPOSITIONS}" >> "$GITHUB_OUTPUT"
+          echo "quality=${QUALITY}" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger Matrix Worker in Public Repo
+        env:
+          PUBLIC_REPO_OWNER: ${{ github.repository_owner }}
+          PUBLIC_REPO_NAME: motion-projects # Sesuaikan dengan nama repo public Anda
+        run: |
+          set -e
+          curl --fail-with-body -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${{ secrets.PUBLIC_DISPATCH_TOKEN }}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${PUBLIC_REPO_OWNER}/${PUBLIC_REPO_NAME}/dispatches" \
+            -d "{
+              \"event_type\": \"hyperframes_render\",
+              \"client_payload\": {
+                \"run_id\": \"${{ steps.prep.outputs.run_id }}\",
+                \"archive_file\": \"${{ steps.prep.outputs.archive_file }}\",
+                \"compositions\": ${{ steps.prep.outputs.compositions }},
+                \"quality\": \"${{ steps.prep.outputs.quality }}\"
+              }
+            }"
+
+      - name: Cleanup Local Temp Files
+        if: always()
+        run: rm -rf /tmp/*.tar.gz ~/.config/rclone/rclone.conf
