@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Google Workspace UI Clones</title>
+  <link rel="stylesheet" href="assets/css/base.css">
+  <style>
+    body { background: #f8f9fa; display: flex; flex-direction: column; min-height: 100vh; }
+    .launcher-header { display: flex; align-items: center; gap: 12px; padding: 22px 32px; }
+    .launcher-header h1 { font-size: 20px; font-weight: 500; margin: 0; letter-spacing: .1px; }
+    .launcher-header .brand-dot { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #1a73e8, #188038); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 14px; }
+    .launcher-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px; }
+    .launcher-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 340px)); gap: 24px; width: 100%; max-width: 760px; }
+    .launch-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 28px; display: flex; flex-direction: column; gap: 14px; color: var(--text); transition: box-shadow .16s ease, transform .16s ease, border-color .16s ease; }
+    .launch-card:hover { text-decoration: none; box-shadow: 0 6px 18px rgba(60,64,67,.16); transform: translateY(-2px); border-color: #c6dafc; }
+    .launch-icon { width: 54px; height: 54px; border-radius: 12px; background: var(--surface); display: flex; align-items: center; justify-content: center; }
+    .launch-icon svg { width: 34px; height: 34px; }
+    .launch-card h2 { margin: 0; font-size: 20px; font-weight: 500; }
+    .launch-card p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.55; }
+    .launch-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .launch-tag { font-size: 11px; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 4px 9px; }
+    .launch-open { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--blue); font-size: 13px; font-weight: 500; }
+    .launcher-footer { text-align: center; padding: 20px; color: var(--text-3); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header class="launcher-header">
+    <div class="brand-dot">CO</div>
+    <h1>Google Workspace UI Clones</h1>
+  </header>
+  <main class="launcher-main">
+    <div class="launcher-grid">
+      <a class="launch-card" href="sheets.html">
+        <div class="launch-icon">
+          <svg viewBox="0 0 24 24"><path fill="#0F9D58" d="M6 2h8l6 6v14H6z"/><path fill="#87CEAC" d="M14 2v6h6z"/><path fill="#fff" d="M8.5 11h7v2h-7zm0 4h7v2h-7z"/></svg>
+        </div>
+        <h2>Google Sheets</h2>
+        <p>Editable spreadsheet with cell selection, formulas, formatting, multiple sheets and menu actions.</p>
+        <div class="launch-tags"><span class="launch-tag">Grid editing</span><span class="launch-tag">Formula engine</span><span class="launch-tag">Undo / redo</span><span class="launch-tag">Local storage</span></div>
+        <span class="launch-open">Open Sheets →</span>
+      </a>
+      <a class="launch-card" href="apps-script.html">
+        <div class="launch-icon">
+          <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path fill="#A1C2FA" d="M14 2v6h6z"/><path fill="#fff" d="M8.4 12.1 6 14.5l2.4 2.4 1.1-1.1-1.3-1.3 1.3-1.3-1.1-1.1zm7.2 0-1.1 1.1 1.3 1.3-1.3 1.3 1.1 1.1 2.4-2.4-2.4-2.4zM13 10.5l-2 7 1.4.4 2-7-1.4-.4z"/></svg>
+        </div>
+        <h2>Google Apps Script</h2>
+        <p>Project editor with file tree, syntax highlighting, runnable code sandbox, execution logs and a full deployment flow.</p>
+        <div class="launch-tags"><span class="launch-tag">Code editor</span><span class="launch-tag">Run sandbox</span><span class="launch-tag">Deploy flow</span><span class="launch-tag">Local storage</span></div>
+        <span class="launch-open">Open Apps Script →</span>
+      </a>
+    </div>
+  </main>
+  <footer class="launcher-footer">Functional UI clones. All data stays in your browser.</footer>
+</body>
+</html>

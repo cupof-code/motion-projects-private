@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <base target="_top">
+    <?!= include_('styles'); ?>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="Order Tracker home">
+          <span class="brand-mark">O</span>
+          <span class="brand-copy">
+            <strong id="app-name">Order Tracker</strong>
+            <small>Simple business ordering</small>
+          </span>
+        </a>
+        <span class="connection-pill"><span class="connection-dot"></span> Sistem aktif</span>
+      </header>
+
+      <section class="intro" id="top">
+        <p class="eyebrow">PEMESANAN ONLINE</p>
+        <h1>Pesan kebutuhanmu,<br><span>lebih mudah.</span></h1>
+        <p class="intro-copy">Pilih produk, tentukan jumlah, lalu kirim pesanan. Data pesanan akan tercatat secara otomatis.</p>
+      </section>
+
+      <section class="order-card" aria-labelledby="form-title">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">FORM PEMESANAN</p>
+            <h2 id="form-title">Buat pesanan</h2>
+          </div>
+          <span class="step-indicator">01 / 01</span>
+        </div>
+
+        <form id="order-form" novalidate>
+          <div class="field-grid">
+            <label class="field field-full" for="customer">
+              <span>Nama pelanggan</span>
+              <input id="customer" name="customer" type="text" autocomplete="name" minlength="2" maxlength="100" placeholder="Contoh: Haidar" required>
+            </label>
+
+            <label class="field field-full" for="phone">
+              <span>Nomor telepon</span>
+              <input id="phone" name="phone" type="tel" autocomplete="tel" minlength="8" maxlength="20" placeholder="Contoh: 081234567890" required>
+              <small>Gunakan nomor yang bisa dihubungi.</small>
+            </label>
+
+            <label class="field field-full" for="product">
+              <span>Pilih produk</span>
+              <select id="product" name="productId" required disabled>
+                <option value="">Memuat daftar produk...</option>
+              </select>
+            </label>
+
+            <label class="field" for="quantity">
+              <span>Jumlah</span>
+              <input id="quantity" name="quantity" type="number" min="1" max="99" step="1" value="1" required>
+            </label>
+
+            <div class="price-panel" aria-live="polite">
+              <span>Harga produk</span>
+              <strong id="selected-price">-</strong>
+            </div>
+          </div>
+
+          <div id="form-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+          <button id="submit-button" class="submit-button" type="submit" disabled>
+            <span id="submit-label">Memuat produk...</span>
+            <span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <p class="form-note">Dengan mengirim form, pesanan akan diproses dan dicatat pada sistem.</p>
+        </form>
+      </section>
+
+      <section id="success-panel" class="success-card" aria-live="polite" hidden>
+        <div class="success-icon" aria-hidden="true">✓</div>
+        <p class="eyebrow">PESANAN TERCATAT</p>
+        <h2>Pesanan berhasil dikirim.</h2>
+        <p class="success-copy">Simpan nomor pesanan berikut sebagai referensi.</p>
+        <div class="order-reference">
+          <span>Nomor pesanan</span>
+          <strong id="success-order-id">-</strong>
+        </div>
+        <div class="success-details">
+          <div><span>Produk</span><strong id="success-product">-</strong></div>
+          <div><span>Jumlah</span><strong id="success-quantity">-</strong></div>
+          <div><span>Total</span><strong id="success-total">-</strong></div>
+          <div><span>Status pesanan</span><strong id="success-status">NEW</strong></div>
+        </div>
+        <button id="new-order-button" class="secondary-button" type="button">Buat pesanan lain</button>
+      </section>
+
+      <aside class="admin-note">
+        <span class="admin-note-icon" aria-hidden="true">↳</span>
+        <p><strong>Informasi untuk admin</strong><br>Pesanan baru muncul pada tab <code>Orders</code>. Pantau dan perbarui status pesanan langsung dari Google Sheets.</p>
+      </aside>
+
+      <footer class="footer">
+        <span>Powered by Google Apps Script</span>
+        <span>Demo project · Order Tracker</span>
+      </footer>
+    </main>
+
+    <?!= include_('app'); ?>
+  </body>
+</html>

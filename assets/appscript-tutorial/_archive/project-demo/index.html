@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title><?= appName ?></title>
+  <?!= include('styles'); ?>
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <span class="badge">Google Apps Script Web App</span>
+      <h1 id="storeTitle"><?= appName ?></h1>
+      <p class="subtitle">Isi form di bawah untuk melakukan pemesanan. Stok produk diperbarui otomatis.</p>
+    </header>
+
+    <!-- Alert Error / Info -->
+    <div id="alertBox" class="alert hidden" role="alert"></div>
+
+    <!-- Form Pemesanan -->
+    <section id="orderFormSection" class="card">
+      <form id="orderForm" novalidate>
+        <div class="form-group">
+          <label for="customerInput">Nama Pelanggan <span class="req">*</span></label>
+          <input
+            type="text"
+            id="customerInput"
+            name="customer"
+            placeholder="Contoh: Budi Santoso"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="phoneInput">Nomor WhatsApp <span class="req">*</span></label>
+          <input
+            type="tel"
+            id="phoneInput"
+            name="phone"
+            placeholder="Contoh: 081234567890"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="productSelect">Pilih Produk <span class="req">*</span></label>
+          <select id="productSelect" name="productId" required disabled>
+            <option value="">Memuat daftar produk...</option>
+          </select>
+          <div id="stockInfo" class="helper-text"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="qtyInput">Jumlah <span class="req">*</span></label>
+            <input
+              type="number"
+              id="qtyInput"
+              name="qty"
+              min="1"
+              value="1"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Estimasi Total</label>
+            <div id="totalPreview" class="total-box">Rp 0</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="notesInput">Catatan Pesanan (Opsional)</label>
+          <textarea
+            id="notesInput"
+            name="notes"
+            rows="2"
+            placeholder="Contoh: Less sugar, kirim jam 4 sore"
+          ></textarea>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn-primary" disabled>
+          <span id="btnText">Kirim Pesanan</span>
+          <span id="btnSpinner" class="spinner hidden"></span>
+        </button>
+      </form>
+    </section>
+
+    <!-- Kartu Konfirmasi Berhasil -->
+    <section id="receiptSection" class="card receipt hidden">
+      <div class="receipt-icon">✓</div>
+      <h2>Pesanan Berhasil Dikirim!</h2>
+      <p class="receipt-sub">Data pesanan telah masuk ke Google Sheets dan stok otomatis diperbarui.</p>
+
+      <div class="receipt-details">
+        <div class="receipt-row">
+          <span>ID Pesanan</span>
+          <strong id="recOrderId">-</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Pelanggan</span>
+          <strong id="recCustomer">-</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Produk</span>
+          <strong id="recProduct">-</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Jumlah</span>
+          <strong id="recQty">-</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Total Bayar</span>
+          <strong id="recTotal">-</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Status</span>
+          <span class="status-pill">NEW</span>
+        </div>
+      </div>
+
+      <button type="button" id="newOrderBtn" class="btn-secondary">
+        Buat Pesanan Baru
+      </button>
+    </section>
+  </main>
+
+  <?!= include('app'); ?>
+</body>
+</html>

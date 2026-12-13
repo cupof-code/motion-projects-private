@@ -1,0 +1,167 @@
+<script>
+  (function () {
+    const form = document.getElementById('order-form');
+    const customerInput = document.getElementById('customer');
+    const phoneInput = document.getElementById('phone');
+    const productSelect = document.getElementById('product');
+    const quantityInput = document.getElementById('quantity');
+    const selectedPrice = document.getElementById('selected-price');
+    const submitButton = document.getElementById('submit-button');
+    const submitLabel = document.getElementById('submit-label');
+    const formMessage = document.getElementById('form-message');
+    const successPanel = document.getElementById('success-panel');
+    const orderCard = document.querySelector('.order-card');
+    const newOrderButton = document.getElementById('new-order-button');
+
+    let products = [];
+    let isSubmitting = false;
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        maximumFractionDigits: 0
+      }).format(Number(value) || 0);
+    }
+
+    function setMessage(message, type) {
+      formMessage.textContent = message;
+      formMessage.className = 'form-message ' + (type || 'info');
+      formMessage.hidden = false;
+    }
+
+    function clearMessage() {
+      formMessage.textContent = '';
+      formMessage.hidden = true;
+    }
+
+    function setLoading(loading) {
+      isSubmitting = loading;
+      submitButton.disabled = loading || products.length === 0;
+      submitLabel.textContent = loading ? 'Mengirim pesanan...' : 'Kirim pesanan';
+      customerInput.disabled = loading;
+      phoneInput.disabled = loading;
+      productSelect.disabled = loading || products.length === 0;
+      quantityInput.disabled = loading;
+    }
+
+    function renderProducts(result) {
+      products = Array.isArray(result.products) ? result.products : [];
+      document.getElementById('app-name').textContent = result.appName || 'Order Tracker';
+      document.title = result.appName || 'Order Tracker';
+      productSelect.replaceChildren();
+
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = products.length ? 'Pilih produk yang tersedia' : 'Belum ada produk tersedia';
+      productSelect.appendChild(placeholder);
+
+      products.forEach(function (product) {
+        const option = document.createElement('option');
+        option.value = product.id;
+        option.textContent = product.name + ' · ' + formatCurrency(product.price) + (product.inStock ? ' · tersedia' : ' · stok habis');
+        option.disabled = !product.inStock;
+        productSelect.appendChild(option);
+      });
+
+      productSelect.disabled = products.length === 0;
+      submitButton.disabled = products.length === 0;
+      submitLabel.textContent = products.length ? 'Kirim pesanan' : 'Produk belum tersedia';
+      updateSelectedPrice();
+
+      if (!products.length) {
+        setMessage('Belum ada produk yang bisa dipesan. Silakan hubungi admin.', 'info');
+      } else {
+        clearMessage();
+      }
+    }
+
+    function loadProducts() {
+      submitButton.disabled = true;
+      submitLabel.textContent = 'Memuat produk...';
+      google.script.run
+        .withSuccessHandler(renderProducts)
+        .withFailureHandler(function (error) {
+          submitLabel.textContent = 'Gagal memuat produk';
+          setMessage((error && error.message) || 'Daftar produk gagal dimuat. Muat ulang halaman.', 'error');
+        })
+        .getProducts();
+    }
+
+    function updateSelectedPrice() {
+      const selected = products.find(function (product) {
+        return product.id === productSelect.value;
+      });
+      selectedPrice.textContent = selected ? formatCurrency(selected.price) : '-';
+      if (selected && !selected.inStock) {
+        setMessage('Stok produk ini habis. Silakan pilih produk lain.', 'error');
+      } else if (formMessage.textContent.indexOf('Stok produk ini habis') === 0) {
+        clearMessage();
+      }
+    }
+
+    function showSuccess(result) {
+      document.getElementById('success-order-id').textContent = result.orderId;
+      document.getElementById('success-product').textContent = result.productName;
+      document.getElementById('success-quantity').textContent = String(result.quantity);
+      document.getElementById('success-total').textContent = formatCurrency(result.total);
+      document.getElementById('success-status').textContent = result.status || 'NEW';
+      orderCard.hidden = true;
+      successPanel.hidden = false;
+      setLoading(false);
+      form.reset();
+      quantityInput.value = '1';
+      productSelect.value = '';
+      updateSelectedPrice();
+      loadProducts();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (isSubmitting) return;
+      clearMessage();
+
+      if (!form.reportValidity()) return;
+
+      const payload = {
+        customer: customerInput.value.trim(),
+        phone: phoneInput.value.trim(),
+        productId: productSelect.value,
+        quantity: Number(quantityInput.value)
+      };
+
+      const selected = products.find(function (product) {
+        return product.id === payload.productId;
+      });
+      if (!selected) {
+        setMessage('Pilih produk yang tersedia terlebih dahulu.', 'error');
+        return;
+      }
+      if (!Number.isInteger(payload.quantity) || payload.quantity < 1 || payload.quantity > 99) {
+        setMessage('Jumlah pesanan harus antara 1 sampai 99.', 'error');
+        return;
+      }
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(showSuccess)
+        .withFailureHandler(function (error) {
+          setLoading(false);
+          setMessage((error && error.message) || 'Pesanan gagal diproses. Silakan coba lagi.', 'error');
+        })
+        .createOrder(payload);
+    });
+
+    productSelect.addEventListener('change', updateSelectedPrice);
+
+    newOrderButton.addEventListener('click', function () {
+      successPanel.hidden = true;
+      orderCard.hidden = false;
+      clearMessage();
+      loadProducts();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    loadProducts();
+  })();
+</script>

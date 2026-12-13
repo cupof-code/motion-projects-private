@@ -7,13 +7,73 @@ on:
       - "projects/**"
 
 jobs:
-  package-and-dispatch:
+  detect-projects:
     runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.detect.outputs.projects }}
     steps:
       - name: Checkout Private Repo
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
+
+      - name: Detect Changed Projects
+        id: detect
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+
+          # Bandingkan dengan commit sebelum push (bukan hanya HEAD~1), agar push berisi
+          # beberapa commit tetap terdeteksi lengkap.
+          BASE=""
+          if [ -n "${BEFORE_SHA}" ] && [ "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]; then
+            if git fetch --no-tags --depth=1 origin "${BEFORE_SHA}"; then
+              BASE="${BEFORE_SHA}"
+            fi
+          fi
+          if [ -z "${BASE}" ] && git rev-parse --verify -q HEAD~1 >/dev/null; then
+            BASE="HEAD~1"
+          fi
+
+          if [ -n "${BASE}" ]; then
+            CHANGED=$(git diff --name-only "${BASE}" HEAD)
+          else
+            CHANGED=$(git ls-files projects)
+          fi
+
+          # Proyek berada di projects/<jenis>/<nama-proyek>/ (lihat AGENTS.md §3).
+          CANDIDATES=$(printf '%s\n' "${CHANGED}" | grep -E '^projects/[^/]+/[^/]+/' | cut -d'/' -f1-3 | sort -u || true)
+
+          VALID=""
+          while IFS= read -r PROJECT_PATH; do
+            [ -z "${PROJECT_PATH}" ] && continue
+            if [ ! -d "${PROJECT_PATH}" ]; then
+              echo "::notice::Lewati ${PROJECT_PATH}: folder proyek sudah dihapus."
+              continue
+            fi
+            if [ ! -f "${PROJECT_PATH}/render.json" ]; then
+              echo "::warning::Lewati ${PROJECT_PATH}: render.json belum ada, proyek dianggap belum siap dirender."
+              continue
+            fi
+            VALID="${VALID}${PROJECT_PATH}"$'\n'
+          done <<< "${CANDIDATES}"
+
+          PROJECTS_JSON=$(printf '%s' "${VALID}" | python3 -c 'import json, sys; print(json.dumps([l for l in sys.stdin.read().splitlines() if l]))')
+          echo "Proyek yang akan dirender: ${PROJECTS_JSON}"
+          echo "projects=${PROJECTS_JSON}" >> "$GITHUB_OUTPUT"
+
+  package-and-dispatch:
+    needs: detect-projects
+    if: needs.detect-projects.outputs.projects != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.detect-projects.outputs.projects) }}
+    steps:
+      - name: Checkout Private Repo
+        uses: actions/checkout@v4
 
       - name: Install Rclone
         run: |
@@ -27,31 +87,26 @@ jobs:
           ${{ secrets.RCLONE_CONFIG_DATA }}
           EOF
 
-      - name: Package Changed Project & Upload to Mega
+      - name: Package Project & Upload to Mega
         id: prep
+        env:
+          PROJECT_PATH: ${{ matrix.project }}
         run: |
-          set -e
-          PROJECT_PATH=$(git diff --name-only HEAD~1 HEAD | grep '^projects/' | cut -d'/' -f1,2 | head -n 1)
-          if [ -z "$PROJECT_PATH" ] || [ ! -d "$PROJECT_PATH" ]; then
-            PROJECT_PATH=$(find projects -mindepth 1 -maxdepth 1 -type d | sort | head -n 1)
-          fi
+          set -euo pipefail
 
-          if [ -z "$PROJECT_PATH" ] || [ ! -f "$PROJECT_PATH/render.json" ]; then
-            echo "Tidak ditemukan folder proyek valid dengan render.json"
-            exit 1
-          fi
-
-          PROJECT_NAME=$(basename "$PROJECT_PATH")
-          RUN_ID="${PROJECT_NAME}_$(date -u +'%Y%m%d-%H%M%S')_${GITHUB_SHA:0:7}"
+          PROJECT_TYPE=$(basename "$(dirname "${PROJECT_PATH}")")
+          PROJECT_NAME=$(basename "${PROJECT_PATH}")
+          # Jenis proyek (yt/tiktok) ikut di RUN_ID agar proyek bernama sama tidak bertabrakan.
+          RUN_ID="${PROJECT_TYPE}-${PROJECT_NAME}_$(date -u +'%Y%m%d-%H%M%S')_${GITHUB_SHA:0:7}"
           ARCHIVE_FILE="${RUN_ID}.tar.gz"
 
           tar --exclude='node_modules' --exclude='renders' --exclude='.git' \
-            -czf "/tmp/${ARCHIVE_FILE}" -C "$PROJECT_PATH" .
+            -czf "/tmp/${ARCHIVE_FILE}" -C "${PROJECT_PATH}" .
 
           rclone copy "/tmp/${ARCHIVE_FILE}" "mega:hyperframes-pipeline/queue/"
 
-          COMPOSITIONS=$(jq -c '.compositions' "$PROJECT_PATH/render.json")
-          QUALITY=$(jq -r '.quality // "delivery"' "$PROJECT_PATH/render.json")
+          COMPOSITIONS=$(jq -c '.compositions' "${PROJECT_PATH}/render.json")
+          QUALITY=$(jq -r '.quality // "delivery"' "${PROJECT_PATH}/render.json")
 
           echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
           echo "archive_file=${ARCHIVE_FILE}" >> "$GITHUB_OUTPUT"

@@ -1,0 +1,152 @@
+<script>
+  let productsState = [];
+  let settingsState = { taxPercent: 0 };
+
+  const orderForm = document.getElementById('orderForm');
+  const productSelect = document.getElementById('productSelect');
+  const qtyInput = document.getElementById('qtyInput');
+  const stockInfo = document.getElementById('stockInfo');
+  const totalPreview = document.getElementById('totalPreview');
+  const submitBtn = document.getElementById('submitBtn');
+  const btnText = document.getElementById('btnText');
+  const btnSpinner = document.getElementById('btnSpinner');
+  const alertBox = document.getElementById('alertBox');
+
+  const orderFormSection = document.getElementById('orderFormSection');
+  const receiptSection = document.getElementById('receiptSection');
+  const newOrderBtn = document.getElementById('newOrderBtn');
+
+  // Format angka ke Rupiah
+  function formatRupiah(num) {
+    return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+  }
+
+  function showAlert(message) {
+    alertBox.textContent = message;
+    alertBox.classList.remove('hidden');
+  }
+
+  function hideAlert() {
+    alertBox.classList.add('hidden');
+    alertBox.textContent = '';
+  }
+
+  function setSubmitting(isLoading) {
+    submitBtn.disabled = isLoading;
+    btnText.textContent = isLoading ? 'Memproses...' : 'Kirim Pesanan';
+    btnSpinner.classList.toggle('hidden', !isLoading);
+  }
+
+  // Render opsi produk ke dropdown
+  function renderProductOptions() {
+    productSelect.innerHTML = '<option value="">-- Pilih Produk --</option>';
+
+    productsState.forEach(item => {
+      const option = document.createElement('option');
+      option.value = item.id;
+      const outOfStock = item.stock <= 0;
+      option.disabled = outOfStock;
+      option.textContent = outOfStock
+        ? `${item.name} — ${formatRupiah(item.price)} (Stok Habis)`
+        : `${item.name} — ${formatRupiah(item.price)} (Stok: ${item.stock})`;
+      productSelect.appendChild(option);
+    });
+
+    productSelect.disabled = false;
+    submitBtn.disabled = false;
+    updateSummary();
+  }
+
+  // Hitung estimasi total di tampilan (perhitungan final tetap di server)
+  function updateSummary() {
+    const selected = productsState.find(p => p.id === productSelect.value);
+    const qty = Math.max(1, parseInt(qtyInput.value, 10) || 1);
+
+    if (!selected) {
+      stockInfo.textContent = '';
+      totalPreview.textContent = 'Rp 0';
+      return;
+    }
+
+    stockInfo.textContent = `Stok tersedia: ${selected.stock} unit`;
+    qtyInput.max = selected.stock;
+
+    const subtotal = selected.price * qty;
+    const tax = Math.round(subtotal * ((settingsState.taxPercent || 0) / 100));
+    totalPreview.textContent = formatRupiah(subtotal + tax);
+  }
+
+  // Inisialisasi data saat halaman dimuat
+  document.addEventListener('DOMContentLoaded', () => {
+    google.script.run
+      .withSuccessHandler(res => {
+        settingsState = res.settings || { taxPercent: 0 };
+        productsState = res.products || [];
+        renderProductOptions();
+      })
+      .withFailureHandler(err => {
+        showAlert('Gagal memuat data produk: ' + err.message);
+      })
+      .getInitialData();
+  });
+
+  productSelect.addEventListener('change', updateSummary);
+  qtyInput.addEventListener('input', updateSummary);
+
+  // Kirim pesanan ke server via google.script.run
+  orderForm.addEventListener('submit', e => {
+    e.preventDefault();
+    hideAlert();
+
+    const payload = {
+      customer: document.getElementById('customerInput').value,
+      phone: document.getElementById('phoneInput').value,
+      productId: productSelect.value,
+      qty: qtyInput.value,
+      notes: document.getElementById('notesInput').value
+    };
+
+    setSubmitting(true);
+
+    google.script.run
+      .withSuccessHandler(res => {
+        setSubmitting(false);
+
+        if (!res || !res.ok) {
+          showAlert('Terjadi kesalahan saat menyimpan pesanan.');
+          return;
+        }
+
+        // Perbarui stok di state lokal
+        const idx = productsState.findIndex(p => p.id === res.order.productId);
+        if (idx !== -1) {
+          productsState[idx].stock = res.updatedStock;
+        }
+
+        // Tampilkan kartu konfirmasi pesanan
+        document.getElementById('recOrderId').textContent = res.order.orderId;
+        document.getElementById('recCustomer').textContent = res.order.customer;
+        document.getElementById('recProduct').textContent = res.order.productName;
+        document.getElementById('recQty').textContent = res.order.qty + ' unit';
+        document.getElementById('recTotal').textContent = formatRupiah(res.order.total);
+
+        orderFormSection.classList.add('hidden');
+        receiptSection.classList.remove('hidden');
+      })
+      .withFailureHandler(err => {
+        setSubmitting(false);
+        showAlert(err.message || 'Gagal mengirim pesanan.');
+      })
+      .createOrder(payload);
+  });
+
+  // Reset form untuk membuat pesanan berikutnya
+  newOrderBtn.addEventListener('click', () => {
+    orderForm.reset();
+    qtyInput.value = 1;
+    renderProductOptions();
+    hideAlert();
+    receiptSection.classList.add('hidden');
+    orderFormSection.classList.remove('hidden');
+  });
+</script>
